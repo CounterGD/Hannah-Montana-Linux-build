@@ -1,0 +1,39 @@
+name: Build Hannah Montana Linux ISO from GitLab
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GitHub Repository (for workflow)
+        uses: actions/checkout@v4
+
+      - name: Build ISO using Docker
+        run: |
+          # 1. Pull the code from GitLab
+          git clone https://gitlab.com/DecaCagle/hannahmontanalinux26.git src
+          
+          # 2. Build inside a privileged container to allow loopback mounting
+          docker run --rm --privileged \
+            -v "${{ github.workspace }}/src:/build" \
+            -w /build \
+            debian:bookworm \
+            /bin/bash -c "
+              apt-get update && apt-get install -y live-build sudo
+              # Clean previous builds if necessary
+              lb clean
+              # Configure and Build
+              lb config
+              lb build
+            "
+
+      - name: Upload ISO Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hannah-montana-linux-iso
+          path: src/*.iso
+          
